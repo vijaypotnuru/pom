@@ -30,6 +30,15 @@ const out = join(here, "..", "src", "docs");
 // become duplicates inside the list.
 const SKIP_DIRS = new Set(["node_modules", "dist", "target", ".git", "venv", "docs"]);
 
+/**
+ * `relative()` with `/` separators. Every path below is matched and split on
+ * `/` (and published as a manifest path), but on Windows `relative()` returns
+ * `docs\guides\...`, which broke `npm run dev`/`build`/`test` there.
+ */
+function posixRelative(from, to) {
+  return relative(from, to).replace(/\\/g, "/");
+}
+
 /** Walks a subtree collecting every file whose name is `name`. */
 function collect(root, dir, name, acc) {
   let entries;
@@ -43,7 +52,7 @@ function collect(root, dir, name, acc) {
       if (SKIP_DIRS.has(e.name)) continue;
       collect(root, join(dir, e.name), name, acc);
     } else if (e.isFile() && e.name === name) {
-      acc.push(relative(root, join(dir, e.name)));
+      acc.push(posixRelative(root, join(dir, e.name)));
     }
   }
 }
@@ -58,7 +67,7 @@ push("scripts/AGENTS.md");
 
 const subsystem = [];
 for (const f of readdirSync(join(repo, "docs", "subsystems"))) {
-  if (f.endsWith(".md")) subsystem.push(join("docs", "subsystems", f));
+  if (f.endsWith(".md")) subsystem.push(`docs/subsystems/${f}`);
 }
 subsystem.sort();
 for (const s of subsystem) push(s);
@@ -228,7 +237,7 @@ function collectMd(dir, acc) {
   for (const e of list) {
     const full = join(dir, e.name);
     if (e.isDirectory()) collectMd(full, acc);
-    else if (e.isFile() && e.name.endsWith(".md")) acc.push(relative(repo, full));
+    else if (e.isFile() && e.name.endsWith(".md")) acc.push(posixRelative(repo, full));
   }
   return acc;
 }
